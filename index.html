@@ -81,7 +81,7 @@
       <div class="enemyCard"><b><span class="chip" style="background:#c85a1e"></span>GRUNT — Dockhand</b><p>Navy overalls, orange hi-vis. Peeks from booths, truck cabs and stack corners, fires in bursts. 3 hits. Shots react per body part — head, torso, arm, leg.</p></div>
       <div class="enemyCard"><b><span class="chip" style="background:#b03a2e"></span>MOVER — Runner</b><p>Lean and fast — between cover points. Dashes sideways from stack to stack at range and fires on the move's end; he never closes on you. 2 hits.</p></div>
       <div class="enemyCard"><b><span class="chip" style="background:#2a7f7f"></span>HEAVY — Loader</b><p>Plate carrier over hi-vis, helmet. Holds the far line behind heavy cover, sustained fire, soaks 8 hits. Headshots break his stance.</p></div>
-      <div class="enemyCard" style="border-color:#e8b33c;background:rgba(232,179,60,.08)"><b><span class="chip" style="background:#e8b33c"></span>BOSS — THE DOCK BOSS</b><p>Scene 5, Ship Bridge. Starts in the gantry crane cab — the cab blocks body shots. At 66% the cab descends and he takes the deck, fighting cover-to-cover; at 33% he calls in movers and fires faster. Nobody in this level rushes you — every hostile fights from cover at mid-to-long range, Virtua Cop style. Clear S5 — boss down, deck cleared — and a You Win dialog offers a fresh run from S1.</p></div>
+      <div class="enemyCard" style="border-color:#e8b33c;background:rgba(232,179,60,.08)"><b><span class="chip" style="background:#e8b33c"></span>BOSS — THE DOCK BOSS</b><p>Scene 5, Ship Bridge. Starts in the gantry crane cab — the cab blocks body shots. At 66% the damaged cab blows its hoist in a shower of sparks, crashes slowly to the deck, and he climbs out of the wreck to fight cover-to-cover on foot; at 33% he calls in movers and fires faster. Nobody in this level rushes you — every hostile fights from cover at mid-to-long range, Virtua Cop style. Clear S5 — boss down, deck cleared — and a You Win dialog offers a fresh run from S1.</p></div>
     </div>
   </div>
 </div>
@@ -471,6 +471,9 @@ function sackPile(x,z,n,parent){ const g=new THREE.Group(); g.position.set(x,0,z
   for(let i=0;i<(n||4);i++){ const s=new THREE.Mesh(new THREE.SphereGeometry(0.42,12,9),MAT.sack); s.scale.set(1.15,0.55,0.9); const o=SACK_OFF[i%SACK_OFF.length]; s.position.set(o[0],0.2+Math.floor(i/3)*0.4,o[1]); s.rotation.y=(i*1.13)%3; s.castShadow=true; s.receiveShadow=true; g.add(s); } return g; } // fixed sack offsets + rotations
 function cableRun(x,z,r,parent){ const t=new THREE.Mesh(new THREE.TorusGeometry(r||0.8,0.045,8,30),MAT.rubber); t.rotation.x=Math.PI/2; t.position.set(x,0.05,z); t.scale.set(1,0.75,1); t.castShadow=true; t.receiveShadow=true; (parent||scene).add(t); return t; }
 function puddle(x,z,w,d,parent){ const m=plane(w,d,MAT.puddle,x,0.015,z,parent); m.rotation.x=-Math.PI/2; m.rotation.z=detHash(x,z)*3; m.castShadow=false; regHit(m,'concrete'); return m; } // flat water still takes the hole: the decal sits on the puddle plane itself, so a tap here shows its mark
+function propSign(x,z,ry,mat,parent){ const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=ry||0; (parent||scene).add(g); // yard sign: two slim posts + a painted board — set dressing at scene edges / corners only (placed clear of every fighting lane and sightline, like the other big props)
+  box(0.07,1.5,0.07,MAT.darkMetal,-0.42,0.75,0,g); box(0.07,1.5,0.07,MAT.darkMetal,0.42,0.75,0,g);
+  regHit(box(1.15,0.68,0.05,mat,0,1.32,0,g),'metal'); box(1.15,0.14,0.055,MAT.whitePaint,0,1.13,0,g); return g; }
 function chainFence(x,z,w,h,ry,parent){ const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=ry||0; (parent||scene).add(g);
   const mesh=plane(w,h,MAT.chain,0,h/2,0,g); mesh.castShadow=false; mesh.userData.noHit=true; fenceMeshes.push(mesh); // chain-link: shots pass straight through the diamonds — men behind the fence stay hittable and the fence itself NEVER takes a bullet-hole decal (it is excluded from hitTargets and never raycast for decals)
   for(let px=-w/2;px<=w/2;px+=2.4){ const post=cyl(0.05,0.05,h+0.3,MAT.steel,px,(h+0.3)/2,0,g,10); post.userData.noHit=true; fenceMeshes.push(post); } // the posts and top rail are fence too (clip test, 2026-12-10): the hittables sweep had registered them as 'metal', so one 0.1-wide post at (-0.95,9.2) blocked BOTH the chest and head rays to the S1 stack-roof grunt — a man the fence rule says stays hittable read as obscured, and the watchdog would have agreed
@@ -627,6 +630,7 @@ const SCENE_X=[0,34,68,102,136];
 const sceneNames=['GATE / TRUCKS','CONTAINER MAZE','CRANE WALKWAY','WAREHOUSE SHELVES','SHIP BRIDGE'];
 const sceneSubs=['S1 · open yard — booth, trucks, chain-link gate','S2 · tight lanes — 3-high stacks, wet ground','S3 · elevated — grated walkway, yard below','S4 · interior — racking aisles, god-rays','S5 · boss arena — the Dock Boss owns the crane'];
 let bossCab=null, bossCabBase={x:136.8,y:10.6,z:-1.0};
+let bossCabCables=[], cabDebris=null, cabDustRing=null, cabFall=null; // S5 phase-2 cinematic state (see startCabFall / updateCabFall): explosion -> slow fall -> impact -> boss climbs out of the wreck. cabFall is null in phase 1 and after the boss is on foot.
 const S5_HATCH={x:138.6,z:4.7}; // S5 deck hatch (per spec, 2026-12-10): an OPEN hatch in the south deck — door swung back on its west hinge, dark shaft below. The boss's phase-3 summons CLIMB OUT of it (the 'hatch' entry in spawnEnemy / animateEnemy); nobody appears out of solid deck any more. The deck plate is built in four pieces around this opening (see the S5 build), so the hole is real geometry, and the footprint is in OBSTACLES[4] so no dash, knockback or corpse ever crosses it. // the boss cab hangs from cantilever beams off the crane, over the deck close to the camera (rebuilt 2026-12-11 — see the S5 build, which re-assigns this same value before building the cab). The old hang point (137.5,9.5,-9.0) put the boss 26 units away inside a solid box — invisible. Sway is ±0.7 (see animateEnemy) so the hoist cables stay over their beams.
 (function buildWorld(){
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(196,34),MAT.concrete); ground.rotation.x=-Math.PI/2; ground.position.set(68,0,0); ground.receiveShadow=true; regHit(ground,'concrete'); scene.add(ground);
@@ -672,6 +676,20 @@ const S5_HATCH={x:138.6,z:4.7}; // S5 deck hatch (per spec, 2026-12-10): an OPEN
   cratePile(5.4,-0.5,3); barrel(5.9,-1.6,0xc0392b); barrel(6.6,-1.0,0x2471a3); sackPile(-4.5,-10.5,4);
   reflectorPuddle(0.9,5.6,1.5,0.95,0.02,true); puddle(-1.2,3.2,2.8,1.8); puddle(1.8,-1,3.2,2); puddle(-3.5,-6,3.4,2.2); puddle(-0.7,10.4,2.4,1.5); // wet cracked foreground — dark patches only; one hero reflector puddle does the mirror work
   ropeCoil(6.8,5.5,0.55); cableRun(-1.8,6.2,0.8);
+  // S1 extra clutter (per spec, 2026-12-10): the yard reads lived-in, not
+  // swept — drum clusters and junk in the east + west foreground corners and
+  // along the far edges, a sign by the gate, rope / hose coils and a spare
+  // crate in the open apron corners. Every piece stands clear of the truck
+  // lane the men fight in (x -1.1..0) and of every sightline to it: the
+  // fighting lane and the booth corner stay exactly as clear as before.
+  barrel(7.6,4.6,0x2a7f7f); barrel(8.25,5.35,0xc85a1e); barrel(7.9,3.7,0x7a7d78); // east foreground drum cluster
+  barrel(-6.2,-2.5,0x7a7d78); barrel(-5.5,-3.15,0xc0392b); // west drums, beyond Truck 1
+  cratePile(7.4,-4.6,4); sackPile(-6.8,3.8,5); sackPile(8.3,-6.4,4); // east crate pile + sack piles in the far corners
+  crate(-7.6,0.35,-6.6,0.7); crate(8.6,0.35,1.4,0.7,scene,true); // lone crates west + east
+  ropeCoil(-4.9,8.9,0.7); ropeCoil(4.9,-3.9,0.5); cableRun(4.5,10.7,0.9); cableRun(-5.6,1.8,0.65); // coils in the apron corners
+  bollard(8.9,-0.6); bollard(-7.9,5.6); // slim posts at the yard edges
+  propSign(8.7,8.9,-0.5,MAT.yellow); // gate sign, east foreground corner
+  puddle(6.6,6.6,3,2); puddle(-5.8,-8.6,3.2,2.2); // extra wet patches in the corners
   glow(2.95,1.7,8.3,2.4,0xffd9a0,0.16); glow(-7,11,-26,7,0xffe2ae,0.07); // booth lamp + distant crane glow (kept faint — additive glows were a wash source)
   blob(-2.7,-5.2,10,3.6,0.5); blob(1.4,-7.2,10,3.6,0.45); blob(2.7,7.3,4.4,3.2,0.5); // third blob is the booth's contact shadow — shifted with it
   const farCrane=gantryCrane(-7,-27,0.95); // distant port crane behind the stacks — pale aerial-perspective tint (colour, not fog)
@@ -918,6 +936,16 @@ function buildRestBody(){
   const trp=cyl(0.02,0.02,2.5,MAT.rope,36.2,1.8,6.9,scene,6); trp.rotation.z=Math.PI/2; trp.rotation.y=0.5;
   shaft(29.5,4.6,-4.5,9.5,2.3,0.026,0.5,0.28); shaft(39.5,4.6,3.5,9.5,2.0,0.022,0.5,-0.22); // sun shafts leaking between stacks
   blob(38,-4.5,3.4,3,0.45); blob(32,8.2,3,2.6,0.4); blob(36.2,6.9,3,2.6,0.4);
+  // S2 extra clutter (per spec, 2026-12-10): the corridor is a working lane,
+  // so its clutter is flat, slim or hard against the walls — a sign + posts
+  // + a trash bag up at the end-wall end (past the ground men's clamp box,
+  // which ends at z -4.8), rope + hose coils at the lane edges, and the
+  // global litter pass (buildLitter) now throws far more cans / paper /
+  // packs / scrap across the lane floor. Nothing new stands in the lane's
+  // fighting box or in a chest / head sightline.
+  propSign(34,-7.35,0,MAT.safetyOrange); bollard(32.3,-5.7); bollard(36.15,-6.3);
+  ropeCoil(36.2,7.95,0.5); ropeCoil(32.15,-4.35,0.45); cableRun(32.7,3.1,0.55); cableRun(36.3,-1.8,0.5);
+  puddle(33.4,-6.6,2.6,1.8);
   // ===== S3 · CRANE WALKWAY (x≈68) =====
   stackContainers(teal,60.5,-4,0,3); stackContainers(rust,60.5,3.5,0,2); // container wall the walkway runs beside
   stackContainers(grey,76,-8,0,2); stackContainers(teal,77,6,0,1); stackContainers(rust,61,9,0,1); // panel S3: right side stays OPEN over the yard — no tower beside the walkway
@@ -944,6 +972,16 @@ function buildRestBody(){
   barrel(64,3.8,0xc85a1e); barrel(64.7,4.4,0x2a7f7f); barrel(72,-4.5,0x7a7d78); ropeCoil(75,-3.5,0.6);
   shaft(62.5,5.2,3,11,2.5,0.022,0.95,0.3); shaft(74,5.2,-4.5,11,2.2,0.02,0.95,-0.28); glow(68.5,5.2,-1.4,2.2,0xffd9a0,0.1); // shafts past the walkway + hook lamp glow
   cratePile(63,-6,4); sackPile(74,3.5,4); puddle(70,4.5,5,3); puddle(64,-2,3.4,2);
+  // S3 extra clutter (per spec, 2026-12-10): the yard below the walkway gets
+  // filled corners — crate piles, drums, sacks and a sign in the far west /
+  // east / south corners, well away from the one yard man's spot (70.5,4.2)
+  // and from the deck men's perch. The deck itself only gains flat litter
+  // (buildLitter) — nothing new stands on the walkway boards.
+  cratePile(58.5,-7.6,4); cratePile(77.6,-6.4,3); sackPile(66,9.7,5); sackPile(79.5,1.5,4);
+  barrel(79,8.7,0xc85a1e); barrel(79.7,8.0,0x2a7f7f); barrel(58.2,4.6,0x7a7d78); barrel(58.9,5.3,0xc0392b);
+  ropeCoil(59,-8.9,0.8); ropeCoil(76.5,9.3,0.6); cableRun(67.5,9.2,0.85); cableRun(80.5,-3.5,0.7);
+  propSign(56.6,5.8,0.9,MAT.yellow);
+  puddle(72,7.6,3.6,2.4); puddle(60.5,-6.8,3,2);
   // ===== S4 · WAREHOUSE SHELVES (x≈102) =====
   (function(){ const g=new THREE.Group(); g.position.set(102,0,0); scene.add(g);
     const wallM=texMat(corrugatedMats('WHSE 04'),0x8b8f8a,0.8,0.3,1.6,1.1);
@@ -972,6 +1010,15 @@ function buildRestBody(){
   cratePile(98.5,-3.9,5); cratePile(106.5,2.2,4); cratePile(95.5,-3.9,3); sackPile(109,-7.8,5);
   puddle(102,-3.5,4.5,2.6); puddle(97,6.8,3.4,2.2); cableRun(105,-6.8,0.8);
   blob(106.5,2.2,3.6,2.4,0.6); blob(98.8,3.1,2.4,2.4,0.55); blob(107,-2.2,2.6,2.4,0.55); blob(96,-5.2,6.5,1.9,0.4); blob(103,-5.2,6.5,1.9,0.4); blob(96,5.2,6.5,1.9,0.4); blob(104,5.2,6.5,1.9,0.4); // contact shadows under forklift, barrels, racking
+  // S4 extra clutter (per spec, 2026-12-10): drums, crates, sacks and coils
+  // fill the warehouse corners and the dead floor behind / beside the
+  // racking rows — the centre aisle (the fight, x 97-101, z -3..3) and every
+  // sightline down it stay exactly as clear as before.
+  barrel(94.2,-6.9,0xc85a1e); barrel(94.9,-7.55,0x2a7f7f); barrel(112.5,-7.8,0x7a7d78); barrel(111.8,-8.45,0xc0392b); barrel(94.2,7.6,0x2a7f7f);
+  cratePile(110,7.7,5); cratePile(93.8,-3.9,3); sackPile(95.6,8.1,5); sackPile(112.6,6.9,4);
+  ropeCoil(108.5,7.1,0.7); ropeCoil(99,-7.6,0.6); cableRun(96.5,-7.1,0.8); cableRun(109.5,-6.9,0.75);
+  propSign(94.6,6.6,1.35,MAT.safetyOrange);
+  puddle(100.5,7.9,3.6,2.2); puddle(106,-7.9,3.4,2);
   // Panel S4 far end: a SOLID wall with a segmented window band high up, and the low
   // doorway blocked by racking + stacks — not an open hole onto the bright ship scene.
   for(let wi=0;wi<3;wi++){ const wz=-2.2+wi*2.2; const wp=box(0.12,2.0,1.9,MAT.glassWin,113.9,6.2,wz,scene); wp.castShadow=false; regGlass(wp); box(0.16,2.2,0.14,MAT.darkMetal,113.9,6.2,wz-1.05,scene); }
@@ -1075,7 +1122,21 @@ function buildRestBody(){
     box(3.0,2.3,0.08,cabPaint,0,0.1,-1.16,bossCab); // back panel
     box(0.09,2.3,0.09,MAT.darkMetal,-1.42,0.1,1.16,bossCab); box(0.09,2.3,0.09,MAT.darkMetal,1.42,0.1,1.16,bossCab); // front corner posts
     box(1.1,0.5,0.7,MAT.darkMetal,0,-0.3,-0.7,bossCab); // console block behind the dash
-    cyl(0.045,0.045,4.6,MAT.darkMetal,-0.4,3.7,0,bossCab); cyl(0.045,0.045,4.6,MAT.darkMetal,0.4,3.7,0,bossCab); // hoist cables up to the cantilever beams
+    bossCabCables=[cyl(0.045,0.045,4.6,MAT.darkMetal,-0.4,3.7,0,bossCab),cyl(0.045,0.045,4.6,MAT.darkMetal,0.4,3.7,0,bossCab)]; // hoist cables up to the cantilever beams — kept by reference: they SNAP (hide + spark burst) the moment the phase-2 fall begins, and resetToScene restores them
+    // ============ CAB WRECKAGE (hidden until the phase-2 impact) ============
+    // A scorch disc + a deterministic ring of torn debris chunks around the
+    // cab's deck footprint, revealed the frame the cab hits the deck, so the
+    // parked cab reads as a WRECK the boss climbs out of — never as a cab
+    // that quietly teleported to the floor. Fixed table: same chunks, same
+    // spots, every load. All pieces are flat (under 0.18 tall), so the clip
+    // test treats them as ground detail, never as solids.
+    cabDebris=new THREE.Group(); cabDebris.visible=false; scene.add(cabDebris);
+    (function(){ const scorch=new THREE.Mesh(new THREE.CircleGeometry(2.35,26),new THREE.MeshBasicMaterial({color:0x14161a,transparent:true,opacity:0.55,depthWrite:false})); scorch.rotation.x=-Math.PI/2; scorch.position.set(bossCabBase.x,0.045,bossCabBase.z); scorch.userData.noHit=true; cabDebris.add(scorch);
+      const chunkM=std({color:0x3a3f42,roughness:0.7,metalness:0.5}), glassM=std({color:0x9fc4cf,roughness:0.15,metalness:0.4});
+      [[-2.2,0.9,0.5,0.34,0.4],[2.3,0.6,0.9,0.28,0.9],[-1.8,-1.6,0.2,0.42,0.2],[1.9,-1.7,1.4,0.3,0.5],[0.4,2.2,0.7,0.36,0.1],[-0.9,2.4,1.1,0.24,0.7],[2.6,-0.7,0.3,0.22,0.3],[-2.6,-0.5,1.2,0.26,0.85],[1.2,1.9,0.5,0.2,0.45],[-1.3,-2.3,0.9,0.3,0.15],[0.1,-2.5,0.4,0.38,0.6],[2.1,1.6,1.0,0.18,0.25]].forEach(function(c,i){ const m=new THREE.Mesh(new THREE.BoxGeometry(c[3],0.07,c[3]*0.7),i%3===2?glassM:chunkM); m.position.set(bossCabBase.x+c[0],0.07,bossCabBase.z+c[1]); m.rotation.y=c[2]; m.castShadow=true; m.userData.noHit=true; cabDebris.add(m); }); })();
+    // impact dust ring: an expanding flat ring, animated by updateCabFall at touchdown
+    cabDustRing=new THREE.Mesh(new THREE.RingGeometry(0.86,1.14,40),new THREE.MeshBasicMaterial({color:0xa79c8c,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+    cabDustRing.rotation.x=-Math.PI/2; cabDustRing.position.set(bossCabBase.x,0.06,bossCabBase.z); cabDustRing.visible=false; cabDustRing.userData.noHit=true; scene.add(cabDustRing);
     box(0.45,0.55,7.2,MAT.steel,136.4,16.7,-2.9,scene); box(0.45,0.4,7.2,MAT.steel,137.2,16.75,-2.9,scene); // cantilever beams reaching south from the crane's beam line, carrying the cab over the deck
     // deck clutter: crates, bollards, rope, deck containers
     makeContainer(0x2a7f7f,127,0,6.8,0.35); makeContainer(0xc85a1e,149,0,7.2,-0.3);
@@ -1084,6 +1145,15 @@ function buildRestBody(){
     ropeCoil(143,4.5,0.65); ropeCoil(128,-5.5,0.5); cableRun(140,1.5,0.9); sackPile(149,-4,4);
     barrel(126,2.5,0xc85a1e); barrel(126.7,3.1,0x2a7f7f);
     reflectorPuddle(138,-1,1.6,0.9,0.055,false); puddle(144,-4,4,2.6); puddle(130,6,3.4,2.2);
+    // S5 extra clutter (per spec, 2026-12-10): drums, crates, sacks, coils and
+    // a sign fill the deck's west, east and far-north edges — the boss's deck
+    // home (136.9,6.3), the summons' hatch corner, the peek piles' sightlines
+    // and the cab's fall / wreck footprint all stay exactly as clear as
+    // before (nothing new stands in the cab column or the emerge route).
+    barrel(125.2,-7.6,0x2a7f7f); barrel(125.9,-8.35,0xc85a1e); barrel(148.6,-6.4,0x7a7d78); barrel(130.9,-8.7,0xc0392b);
+    cratePile(150.5,3.2,4); cratePile(124.6,-3.4,3); sackPile(133.5,9.2,4); sackPile(150.8,-8.5,4);
+    ropeCoil(131.9,8.9,0.55); ropeCoil(147.8,1.8,0.5); cableRun(144.5,8.8,0.8); cableRun(125.2,-4.9,0.6); cableRun(133.5,-8.9,0.7);
+    propSign(151.6,-4.6,-1.2,MAT.yellow);
     cyl(0.03,0.03,1.6,MAT.steel,135,15.2,-9.5,scene,8); // windsock pole on the crane beam — moved from x 132 to x 135 (over the deck centre): at x 132 its lateral offset from the S5 camera axis was ~9 units, outside the portrait frame
     const sockGeo=new THREE.CylinderGeometry(0.17,0.08,1.5,10,8,true); sockGeo.rotateZ(Math.PI/2); sockGeo.translate(0.75,0,0);
     const sock=makeClothFrom(sockGeo,sockMat,'sock',0.9); sock.mesh.position.set(135.1,15.95,-9.5); scene.add(sock.mesh); // cloth windsock on the crane, bending and rippling in the wind
@@ -1140,11 +1210,23 @@ function buildLitter(){
   function scatterPos(){ const i=R()*5|0, cx=SCENE_X[i]; let x=cx+(R()-0.5)*25, z=(R()-0.5)*19; if(R()<0.55) z=Math.sign(z||1)*(5.5+R()*5); if(i===3) z=(R()-0.5)*16; return [x,z]; }
   function inst(geo,mat,n,fn){ const im=new THREE.InstancedMesh(geo,mat,n); for(let i=0;i<n;i++){ fn(i); im.setMatrixAt(i,d.matrix); if(mat.vertexColors!==true) im.setColorAt(i,col); } im.receiveShadow=true; scene.add(im); return im; }
   const canCols=[0xb8bcc0,0x8f979c,0x7a4a3a,0x3f6186,0xa33b2e];
-  inst(new THREE.CylinderGeometry(0.05,0.05,0.075,8),std({roughness:0.45,metalness:0.6}),110,function(){ const p=scatterPos(); d.position.set(p[0],0.03,p[1]); d.rotation.set(R()<0.5?Math.PI/2:0,R()*3,(R()-0.5)*0.4); d.scale.set(1,0.4+R()*0.45,1); d.updateMatrix(); col.setHex(canCols[R()*canCols.length|0]); }); // crushed cans
-  inst(new THREE.PlaneGeometry(0.24,0.3),std({color:0xd9d5c9,roughness:0.95,side:THREE.DoubleSide}),70,function(){ const p=scatterPos(); d.position.set(p[0],0.012,p[1]); d.rotation.set(-Math.PI/2,0,R()*3); d.scale.setScalar(0.7+R()*0.7); d.updateMatrix(); col.setHSL(0.1,0.12,0.48+R()*0.14); }); // paper scraps (grubby, not glowing white)
-  inst(new THREE.BoxGeometry(0.09,0.025,0.06),std({roughness:0.7}),50,function(){ const p=scatterPos(); d.position.set(p[0],0.015,p[1]); d.rotation.set(0,R()*3,0); d.scale.setScalar(1); d.updateMatrix(); col.setHex([0xa33327,0xd8d3c8,0x3f6b35][R()*3|0]); }); // cigarette packs
-  inst(new THREE.BoxGeometry(0.55,0.025,0.16),std({roughness:0.55,metalness:0.5}),44,function(){ const p=scatterPos(); d.position.set(p[0],0.02,p[1]); d.rotation.set((R()-0.5)*0.25,R()*3,(R()-0.5)*0.25); d.scale.setScalar(0.7+R()*0.8); d.updateMatrix(); col.setHex([0x6d7276,0x8a5a38,0x565b5e][R()*3|0]); }); // scrap metal
-  inst(new THREE.BoxGeometry(0.75,0.018,0.55),std({roughness:0.95}),54,function(){ const p=scatterPos(); d.position.set(p[0],0.012,p[1]); d.rotation.set(0,R()*3,0); d.scale.setScalar(0.7+R()*0.9); d.updateMatrix(); col.setHSL(0.08,0.3,0.42+R()*0.2); }); // flattened cardboard
+  inst(new THREE.CylinderGeometry(0.05,0.05,0.075,8),std({roughness:0.45,metalness:0.6}),200,function(){ const p=scatterPos(); d.position.set(p[0],0.03,p[1]); d.rotation.set(R()<0.5?Math.PI/2:0,R()*3,(R()-0.5)*0.4); d.scale.set(1,0.4+R()*0.45,1); d.updateMatrix(); col.setHex(canCols[R()*canCols.length|0]); }); // crushed cans
+  inst(new THREE.PlaneGeometry(0.24,0.3),std({color:0xd9d5c9,roughness:0.95,side:THREE.DoubleSide}),130,function(){ const p=scatterPos(); d.position.set(p[0],0.012,p[1]); d.rotation.set(-Math.PI/2,0,R()*3); d.scale.setScalar(0.7+R()*0.7); d.updateMatrix(); col.setHSL(0.1,0.12,0.48+R()*0.14); }); // paper scraps (grubby, not glowing white)
+  inst(new THREE.BoxGeometry(0.09,0.025,0.06),std({roughness:0.7}),95,function(){ const p=scatterPos(); d.position.set(p[0],0.015,p[1]); d.rotation.set(0,R()*3,0); d.scale.setScalar(1); d.updateMatrix(); col.setHex([0xa33327,0xd8d3c8,0x3f6b35][R()*3|0]); }); // cigarette packs
+  inst(new THREE.BoxGeometry(0.55,0.025,0.16),std({roughness:0.55,metalness:0.5}),85,function(){ const p=scatterPos(); d.position.set(p[0],0.02,p[1]); d.rotation.set((R()-0.5)*0.25,R()*3,(R()-0.5)*0.25); d.scale.setScalar(0.7+R()*0.8); d.updateMatrix(); col.setHex([0x6d7276,0x8a5a38,0x565b5e][R()*3|0]); }); // scrap metal
+  inst(new THREE.BoxGeometry(0.75,0.018,0.55),std({roughness:0.95}),100,function(){ const p=scatterPos(); d.position.set(p[0],0.012,p[1]); d.rotation.set(0,R()*3,0); d.scale.setScalar(0.7+R()*0.9); d.updateMatrix(); col.setHSL(0.08,0.3,0.42+R()*0.2); }); // flattened cardboard
+  // ---- extra litter pass (per spec, 2026-12-10: every scene much more
+  // cluttered + lived-in). Same rules as everything above: ONE seeded
+  // deterministic stream, fixed counts, and every type is FLAT or slim
+  // ground detail (under 0.18 tall lying down), so the clip test's solid
+  // sweep skips it exactly like the litter above — it can dress a fighting
+  // lane's floor but can never hide, block or clip an enemy, or block a
+  // chest / head shot line (those run a metre+ above it).
+  inst(new THREE.CylinderGeometry(0.045,0.045,0.26,8),std({roughness:0.18,metalness:0.1}),80,function(){ const p=scatterPos(); d.position.set(p[0],0.05,p[1]); d.rotation.set((R()-0.5)*0.3,R()*3,Math.PI/2+(R()-0.5)*0.35); d.scale.setScalar(0.85+R()*0.4); d.updateMatrix(); col.setHex([0x3f6b35,0x8a5a1e,0x39586e,0x6e3535][R()*4|0]); }); // empty bottles lying on their sides
+  inst(new THREE.BoxGeometry(0.95,0.03,0.15),std({roughness:0.85}),70,function(){ const p=scatterPos(); d.position.set(p[0],0.02,p[1]); d.rotation.set(0,R()*3,0); d.scale.setScalar(0.7+R()*0.7); d.updateMatrix(); col.setHSL(0.08,0.32,0.3+R()*0.16); }); // loose planks / broken pallet slats
+  inst(new THREE.PlaneGeometry(0.17,0.17),std({color:0xaec6cc,roughness:0.2,metalness:0.3,side:THREE.DoubleSide}),65,function(){ const p=scatterPos(); d.position.set(p[0],0.013,p[1]); d.rotation.set(-Math.PI/2,0,R()*3); d.scale.setScalar(0.6+R()*0.9); d.updateMatrix(); col.setHSL(0.52,0.18,0.55+R()*0.2); }); // glass shards
+  inst(new THREE.CircleGeometry(0.5,10),std({color:0x17181a,roughness:0.25,metalness:0.2}),50,function(){ const p=scatterPos(); d.position.set(p[0],0.007,p[1]); d.rotation.set(-Math.PI/2,0,R()*3); d.scale.set(0.6+R()*1.3,0.5+R()*0.9,1); d.updateMatrix(); col.setHSL(0.08,0.1,0.05+R()*0.05); }); // oil stains — dark ground grime, the cheapest "lived-in" there is
+  inst(new THREE.SphereGeometry(0.09,7,6),std({roughness:0.95}),60,function(){ const p=scatterPos(); d.position.set(p[0],0.03,p[1]); d.rotation.set(R()*3,R()*3,0); d.scale.set(1,0.55+R()*0.3,1); d.updateMatrix(); col.setHSL(0.09,0.14,0.4+R()*0.18); }); // crumpled paper balls / wadded rags
   // interactive litter: cans / bottles / cups / papers / tools / small boxes that fly when shot
   function mkCan(x,y,z,f){ const g=new THREE.Group(); g.position.set(x,y,z); scene.add(g); const m=cyl(0.055,0.055,0.13,std({color:canCols[R()*canCols.length|0],roughness:0.35,metalness:0.75}),0,0.065,0,g,10); if(R()<0.35){ m.rotation.z=Math.PI/2; m.position.y=0.055; } addFlyer(g,f,0.065); }
   function mkBottle(x,y,z,f,c){ const g=new THREE.Group(); g.position.set(x,y,z); scene.add(g); const bm=std({color:c||0x3f6b35,roughness:0.15,metalness:0.1}); cyl(0.05,0.055,0.17,bm,0,0.085,0,g,12); cyl(0.018,0.032,0.08,bm,0,0.21,0,g,10); addFlyer(g,f,0.09); }
@@ -1162,14 +1244,25 @@ function buildLitter(){
   mkCan(96,0.68,-4.6,0); mkBottle(103,2.18,-4.6,0); mkCup(99.5,0,3.2,0); mkPaper(105,0,-1,0); mkTool(101,0,4.4,0); mkBoxS(108.5,0,-3.4,0); mkCan(95.2,0,-7.8,0); mkBottle(110,0.68,4.6,0);
   // S5 ship deck
   mkCan(131,0.03,-3.4,0.03); mkBottle(145,0.03,3.8,0.03); mkCup(138,0.03,6.2,0.03); mkTool(142,0.03,-5,0.03); mkPaper(135,0.03,0.5,0.03); mkCan(131,1.0,-3.1,0.03);
+  // extra interactive litter (per spec, 2026-12-10): a second scatter of
+  // knock-away junk per scene, tucked at wall bases, cover feet and corner
+  // spots — all small flyer props (kind 'litter', never clip solids), none
+  // on an enemy's exact fighting spot.
+  mkCup(3.9,0,3.1,0); mkTool(6.9,0,-2.6,0); mkPaper(-5.9,0,-0.6,0); mkBottle(-6.6,0,6.2,0,0x39586e); mkCan(7.8,0,7.9,0); mkBoxS(-7.9,0,2.2,0); // S1
+  mkCup(32.5,0,2.9,0); mkBoxS(36.6,0,5.9,0); mkBottle(33.4,0,-6.9,0,0x8a5a1e); mkPaper(36.9,0,-6.6,0); mkTool(34.9,0,8.9,0); mkCan(32.3,0,-5.9,0); // S2 (end-wall end + lane edges)
+  mkCup(74.5,3.31,-1.55,3.31); mkCan(61.5,3.31,-0.35,3.31); mkPaper(67.5,3.31,-1.7,3.31); mkBottle(59.8,0,7.9,0,0x39586e); mkTool(78.5,0,-5.6,0); mkBoxS(57.8,0,-3.4,0); // S3 (deck ends + yard corners)
+  mkCup(95.8,0,6.4,0); mkTool(111.5,0,6.3,0); mkPaper(93.9,0,-6.2,0); mkBottle(108.2,0,-7.6,0,0x6e3535); mkCan(100.8,0,8.6,0); mkBoxS(96.2,0,-8.3,0); // S4 (behind the racking rows + corners)
+  mkCup(128.5,0.03,-6.9,0.03); mkPaper(149.5,0.03,-3.6,0.03); mkBottle(133.2,0.03,8.3,0.03,0x8a5a1e); mkCan(146.5,0.03,7.6,0.03); mkTool(125.4,0.03,1.2,0.03); mkBoxS(151.2,0.03,0.6,0.03); // S5 (deck edges)
   // trash bags in corners
   const bagM=std({color:0x14161a,roughness:0.35,metalness:0.05});
-  [[5.8,-3.2],[-4.2,3.5],[32.2,-7.5],[36.8,8.6],[64,-6],[94.5,-8.6],[110,8.4],[128,-8.8]].forEach(function(p){ const b=new THREE.Mesh(new THREE.SphereGeometry(0.44,12,10),bagM); b.scale.set(1,0.72,1); b.position.set(p[0],0.3,p[1]); b.castShadow=true; b.receiveShadow=true; scene.add(b); regHit(b,'concrete'); const knot=new THREE.Mesh(new THREE.SphereGeometry(0.13,8,8),bagM); knot.position.set(p[0],0.66,p[1]); scene.add(knot); });
+  [[5.8,-3.2],[-4.2,3.5],[32.2,-7.5],[36.8,8.6],[64,-6],[94.5,-8.6],[110,8.4],[128,-8.8],
+   [-6.5,8.6],[7.9,-3.6],[-7.6,-8.2],[36.0,-6.5],[58.6,3.1],[81.5,5.9],[93.8,4.9],[113,-4.4],[125.3,-9.2],[150.9,-2.2]].forEach(function(p){ const b=new THREE.Mesh(new THREE.SphereGeometry(0.44,12,10),bagM); b.scale.set(1,0.72,1); b.position.set(p[0],0.3,p[1]); b.castShadow=true; b.receiveShadow=true; scene.add(b); regHit(b,'concrete'); const knot=new THREE.Mesh(new THREE.SphereGeometry(0.13,8,8),bagM); knot.position.set(p[0],0.66,p[1]); scene.add(knot); }); // second row of bags (per spec, 2026-12-10): corners + wall bases only — S1 west/east foreground + far west, S2 end-wall corner (past the ground clamp box), S3 yard west + far east, S4 aisle west end + far east wall, S5 NW bulwark corner + east bulwark end. Bags ARE clip solids, so every spot sits clear of fighting positions, dash paths and chest/head sightlines (verified by the clip test)
   // broken pallets: slatted, one slat snapped/askew
   function pallet(x,y,z,ry,lean){ const g=new THREE.Group(); g.position.set(x,y,z); g.rotation.y=ry||0; if(lean) g.rotation.x=-0.85; scene.add(g);
     for(let i=0;i<5;i++){ const s=regHit(box(1.15,0.03,0.15,MAT.wood,0,0.12,-0.44+i*0.22,g),'wood'); if(i===3){ s.rotation.z=0.35; s.position.y=0.2; } }
     [-0.45,0,0.45].forEach(function(px){ box(0.12,0.09,1.0,MAT.wood,px,0.05,0,g); }); }
   pallet(-3.8,0.02,5.5,0.4); pallet(35.5,0.02,-6.8,0.2); pallet(97,0.02,7.5,0.9); pallet(131,0.05,5,0.3); pallet(4.6,0.42,6.6,0.2,true);
+  pallet(7.9,0.02,-6.9,0.7); pallet(35.8,0.02,-6.7,0.15); pallet(80.5,0.02,8.9,0.5); pallet(109.5,0.02,-8.5,0.35); pallet(147.5,0.05,-8.7,0.2); pallet(-8.3,0.02,-3.9,1.1); // extra broken pallets (per spec, 2026-12-10): S1 east + far west, S2 end-wall end, S3 far-east yard, S4 SE floor, S5 NE deck — all flat slat stacks at scene edges
 }
 // ---------- Particles: sparks, hit dust bursts, smoke ----------
 // No ambient air particles at all: no dust motes, no rain, no haze cards, no fog —
@@ -1184,7 +1277,7 @@ function burst(point,color){ const s=sparkPool.find(function(p){return p.life<=0
   s.pts.geometry.attributes.position.needsUpdate=true; s.life=0.42; s.pts.visible=true; }
 // smoke puffs (pooled sprites)
 const smokePool=[];
-for(let i=0;i<14;i++){ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:TEX.smoke,color:0x9aa0a0,transparent:true,opacity:0,depthWrite:false})); sp.visible=false; scene.add(sp); smokePool.push({sp:sp,life:0}); }
+for(let i=0;i<22;i++){ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:TEX.smoke,color:0x9aa0a0,transparent:true,opacity:0,depthWrite:false})); sp.visible=false; scene.add(sp); smokePool.push({sp:sp,life:0}); }
 function puff(point,big,color){ const s=smokePool.find(function(p){return p.life<=0;})||smokePool[0]; s.sp.position.copy(point); s.sp.material.color.set(color||0x9aa0a0); s.sp.scale.setScalar(big||1.2); s.life=0.8; s.sp.visible=true; }
 // one shared enemy-muzzle light, moved to whoever fired last
 const enemyFlash=new THREE.PointLight(0xffc266,0,8); if(!DEBUG) scene.add(enemyFlash);
@@ -1665,8 +1758,10 @@ const WAVES=[
  //  hide behind the WEST deck crate piles (131,-3) and (133,3.5) — the
  //  piles are destructible, shoot them apart to expose the men — and peek
  //  out from the piles' west corners; a rifleman stands on the bridge
- //  tower roof (141,-8, y 7.03, PERCH_BOXES[4]). Phase 2: the cab parks
- //  on the deck and the boss fights on foot at (136.9,6.3), ~8.5 units out.
+ //  tower roof (141,-8, y 7.03, PERCH_BOXES[4]). Phase 2: at 66% the cab
+ //  explodes, falls slowly to the deck and crashes (see startCabFall), and
+ //  the boss climbs out of the wreck and fights on foot at (136.9,6.3),
+ //  ~8.5 units out.
  //  Phase-3 summons (queued, one by one): rusher (138.5,3.5), rusher
  //  (138.2,6.2), grunt (140,4.5) — close south deck, clear of the parked
  //  cab footprint and of backward ragdoll flights into it.
@@ -1812,7 +1907,11 @@ function resetToScene(idx){
   ensureRest();
   enemies.forEach(function(e){ removeEnemyBox(e); clearDropGear(e); scene.remove(e.rig.root); }); enemies=[]; waveQueue=[]; clearProjectiles();
   G.transitioning=false; G.bossPhase=1; G.bossSummoned=false;
-  if(bossCab) bossCab.position.set(bossCabBase.x,bossCabBase.y,bossCabBase.z);
+  cabFall=null; // cancel any mid-flight cab cinematic — the cab is restored whole below
+  if(bossCab){ bossCab.position.set(bossCabBase.x,bossCabBase.y,bossCabBase.z); bossCab.rotation.set(0,0,0); // back at its hang point, level, cables re-attached
+    bossCabCables.forEach(function(c){ c.visible=true; });
+    const cg=bossCab.children[1]; if(cg){ cg.visible=true; cg.userData.kind='glass'; cg.userData.hits=0; cg.material=MAT.glassWin; } // windshield restored (whether the player or the fall shattered it)
+    if(cabDebris) cabDebris.visible=false; if(cabDustRing){ cabDustRing.visible=false; cabDustRing.material.opacity=0; } }
   camTo=camStations[idx]; camera.position.copy(camTo.pos); currentLook.copy(camTo.look);
   startScene(idx);
 }
@@ -1924,33 +2023,39 @@ function _deathShown(o){ while(o){ if(!o.visible) return false; o=o.parent; } re
 //    and a forward/backward guard stops knees bending the wrong way and
 //    elbows bending backward; the neck is limited too.
 //  · Gravity + per-particle ground collision (floor = his own surface,
-//    e.baseY — deck, roof or ground) with friction tumble him flat; he
-//    settles on his back and the sim FREEZES once he stops moving, so the
-//    corpse never jitters. The bounding-box ground clamp after the drive
-//    is the final guarantee: resting on the surface, ≤0.04 clip, never
+//    e.baseY — deck, roof or ground) with friction tumble him toward the
+//    ground; at first landing the sim FREEZES him in the pose he landed
+//    in (see the rest, below), so the corpse never jitters and is never
+//    re-posed. The bounding-box ground clamp after the drive is the
+//    final guarantee: resting on the surface, ≤0.04 clip, never
 //    floating, never half submerged, never semi-standing.
-//  · FIRST-LANDING SETTLE (added later the same day, see ragBeginSettle):
-//    the tumble above is untouched, but the moment a core particle first
-//    reaches the floor the physics stops — all velocity zeroed, no
-//    restitution — and the body is eased flat on its back around the
-//    pelvis exactly where it landed, then frozen. The old sim kept
-//    integrating after touchdown and the constraints + attractor kept
-//    pumping the landed body back up: it bounced and skittered for the
-//    full 4.5 s until the safety freeze. Harness-checked (7 cases, all
-//    body types / hit parts / ground + roof + boss deck): flight
-//    trajectory identical to the pre-fix sim through the landing frame,
-//    zero pelvis slide after landing, frozen ~0.25 s after touchdown,
-//    every particle resting at floor + its radius, chest-normal y 0.99.
+//  · FIRST-LANDING REST (see ragBeginRest): the tumble above is
+//    untouched, but the moment a core particle first reaches the floor
+//    the physics stops — all velocity zeroed, no restitution — and the
+//    body FREEZES IN THE RAGDOLL POSE IT LANDED IN. There is no fixed
+//    death pose and no re-posing: an earlier version eased the corpse
+//    into a synthesised flat-on-back layout (symmetric arm spread,
+//    straightened legs) over 0.22 s, and that ease read as a visible
+//    SNAP out of the ragdoll pose into a rigid statue. Now the landing
+//    pose IS the final pose: every particle's x/z is pinned to its
+//    landing value, and the only motion left is vertical — a particle
+//    still airborne at first contact (a trailing hand or foot) drops
+//    straight down to floor + its radius, so the corpse ends flat on
+//    the ground, never floating, never re-arranged. Then it freezes
+//    solid: no rebound, no bounce, no sliding, ever. (The pre-rest sim
+//    this replaced kept integrating after touchdown and the constraints
+//    + attractor pumped the landed body back up: it bounced and
+//    skittered for the full 4.5 s until the safety freeze.)
 // Cost: 16 particles x 25 constraints x 4 iterations x 2 substeps for the
 // ~1-2 s a body is falling — one body at a time in normal play (the wave
 // queue admits deaths one at a time), negligible on a phone even if two
 // overlap. Verified offline in a Node harness running these exact
-// functions against a mock rig on the vendored three.min.js: 11 kill
-// cases (every body type, head/torso/arm/leg hits, ground + two roofs +
-// the boss deck, both fall directions) — zero crossed-arm frames (hands
-// never pass the sagittal clamp), every body flies backward, and every
-// body settles supine and flat (chest-normal y 0.86-0.99 for the regular
-// enemies, particle heights within 0.05-0.24 of its floor).
+// functions against a mock rig on the vendored three.min.js: kill cases
+// across body types, head/torso/leg hits, ground + roofs + the boss
+// deck — zero crossed-arm frames (hands never pass the sagittal clamp),
+// every body flies backward, the flight trajectory is unchanged through
+// the landing frame, and the frozen corpse's x/z is bit-identical to
+// the pose at first landing (only y settles to floor + radius).
 const _rgV=new THREE.Vector3(), _rgV2=new THREE.Vector3(), _rgV3=new THREE.Vector3(), _rgF=new THREE.Vector3();
 const _rgQ=new THREE.Quaternion(), _rgQ2=new THREE.Quaternion(), _rgM=new THREE.Matrix4();
 function ragInit(e){
@@ -1997,8 +2102,7 @@ function ragInit(e){
     return {b:bn[0],self:bn[1],child:bn[2],parent:bn[3],name:bn[4],q0:q0,a0:a0};
   });
   const WQ={}; ['root','hips','spine','headPivot','armL','foreL','armR','foreR','legL','shinL','legR','shinR'].forEach(function(k){ WQ[k]=new THREE.Quaternion(); });
-  const landDir=dir.clone(); landDir.y=0; if(landDir.lengthSq()<0.01) landDir.set(0,0,-1); landDir.normalize(); // horizontal fall direction — only used as the settle orientation fallback if the body axis is degenerate at landing
-  e.rag={p:P,pp:PP,cons:CL,rad:RAD,floor:(e.baseY||0),frozen:false,still:0,bones:BD,wq:WQ,hipsPos:r.hips.position.clone(),hipsQ:r.hips.quaternion.clone(),lat:lat.clone(),fwd:new THREE.Vector3(0,0,1),landed:false,settle:null,landDir:landDir,_coreHit:false};
+  e.rag={p:P,pp:PP,cons:CL,rad:RAD,floor:(e.baseY||0),frozen:false,still:0,bones:BD,wq:WQ,hipsPos:r.hips.position.clone(),hipsQ:r.hips.quaternion.clone(),lat:lat.clone(),fwd:new THREE.Vector3(0,0,1),landed:false,rest:null,_coreHit:false}; // no landDir / no settle layout: the corpse keeps the ragdoll's own landing pose, so no fall-direction orientation is ever synthesised
   e.deathLift=0;
 }
 function ragLimits(e){ // joint limits + the anti-cross sagittal clamp, run inside every solver iteration
@@ -2027,27 +2131,31 @@ function ragLimits(e){ // joint limits + the anti-cross sagittal clamp, run insi
   noWrongWay(10,11,12,fwd,1); noWrongWay(13,14,15,fwd,1); // shin may not swing FORWARD of the thigh line
   noWrongWay(4,5,6,fwd,-1); noWrongWay(7,8,9,fwd,-1); // forearm may not swing BACKWARD of the upper-arm line
 }
-// ---------- FIRST-LANDING SETTLE (per spec, 2026-12-10) ----------
+// ---------- FIRST-LANDING REST — freeze in the ragdoll pose ----------
 // The flight is untouched — same impulse, same tumble, same outward arm
 // flail (ragInit and the flight solver below are exactly as before). What
-// changes is the LANDING. The old sim kept integrating after touchdown:
-// distance constraints dragged grounded particles back UP off the floor
-// (each constraint correction moves both ends equally, so a still-falling
-// limb yanked the landed torso upward and the implicit verlet velocity
-// p - pp turned that lift into a real upward velocity next substep), the
-// supine attractor kept injecting roll velocity through the hands/feet,
-// and the body visibly bounced and skittered around the floor after it
-// had already landed. Now the FIRST ground contact of a CORE particle
+// happens at the LANDING: the FIRST ground contact of a CORE particle
 // (pelvis / spine / head / shoulders — all of which start ~1-1.5 units
 // above the floor, so a clamp on one of them can only mean the body
 // itself has come down; feet and hands touching early do NOT trigger it,
 // so the tumble is never cut short) ends the physics on the spot:
-// restitution zero, ALL velocity zeroed (pp = p for every particle), and
-// the body settles flat on its back over ~0.22 s, laid out around the
-// pelvis EXACTLY where it landed (the pelvis target is its landing x/z —
-// zero slide), arms spread out to their own sides, legs extended, every
-// particle resting at floor + its own radius. Then it freezes solid:
-// no rebound, no bounce, no sliding, ever.
+// restitution zero, ALL velocity zeroed (pp = p for every particle), so
+// there is no bounce and no rebound — exactly as the no-bounce fix
+// established. What changed (per spec, 2026-12-10): the corpse is NO
+// LONGER eased into a synthesised flat-on-back layout. That layout —
+// arms spread at fixed angles, legs straightened, spine aligned to the
+// fall axis — was a fixed death pose, and easing the ragdoll into it
+// over 0.22 s read as a snap: the natural pose the ragdoll had just
+// produced was visibly replaced by a rigid, identical-every-time one.
+// Now the landing pose is kept EXACTLY as the ragdoll left it. The rest
+// phase in ragStep pins every particle's x/z to its landing value (zero
+// slide, zero re-posing — arms, legs and torso stay where the physics
+// put them) and only settles y: a particle still airborne at first
+// contact drops straight down to floor + its own radius on a monotonic
+// ease-out, so the body ends lying flat on the ground in its own pose —
+// not floating, not half submerged (the per-particle floor clamp plus
+// the bounding-box clamp in animateEnemy hold the ≤0.04 clip) — and
+// then freezes solid in that pose.
 // ---------- RAGDOLL x GEOMETRY (clip test, 2026-12-10) ----------
 // The ragdoll's particles only ever collided with the FLOOR (y). Nothing
 // stopped a body blown backward from passing THROUGH the container, truck
@@ -2059,7 +2167,7 @@ function ragLimits(e){ // joint limits + the anti-cross sagittal clamp, run insi
 // enemy's particles are clamped onto his perch footprint (0.6 overhang —
 // an arm may dangle over the roof edge, the body may not leave the roof).
 // It runs inside every ragStep substep (flight included, so the body
-// slides along a wall instead of entering it) and on the settle targets.
+// slides along a wall instead of entering it) and during the rest.
 function ragResolvePts(e,pts){
   const R=e.rag; if(!R||!pts||!pts.length) return;
   if((e.baseY||0)>0.5){
@@ -2084,51 +2192,30 @@ function ragResolvePts(e,pts){
   }
 }
 function ragCollideXZ(e){ if(e.rag) ragResolvePts(e,e.rag.p); }
-function ragBeginSettle(e){
+function ragBeginRest(e){
   const R=e.rag, P=R.p, floor=R.floor;
-  for(let i=0;i<16;i++) R.pp[i].copy(P[i]); // damp ALL velocity to zero at first contact — restitution zero, nothing keeps moving
-  function d(a,b){ for(let ci=0;ci<R.cons.length;ci++){ const c=R.cons[ci]; if((c[0]===a&&c[1]===b)||(c[0]===b&&c[1]===a)) return c[2]; } return P[a].distanceTo(P[b]); } // bone length from the measured constraint table
-  // Body long axis at landing: pelvis -> spine, projected flat. The head
-  // end of the target lies along it, the legs extend the opposite way.
-  let ux=P[1].x-P[0].x, uz=P[1].z-P[0].z; const ul=Math.hypot(ux,uz);
-  if(ul<0.05){ ux=R.landDir.x; uz=R.landDir.z; } else { ux/=ul; uz/=ul; }
-  // Lateral axis built FROM the long axis and world-up (right = U x up
-  // inverted: lat = (-uz, 0, ux)), so cross(lat, U) points world-UP by
-  // construction — the settled body is supine (chest up) by geometry, and
-  // for a body that landed on its back this equals its anatomical
-  // left->right axis, so the arms settle out on their OWN sides.
-  const lx=-uz, lz=ux;
-  const ox=P[0].x, oz=P[0].z; // pelvis landing spot — the whole layout hangs off this exact point, the body does not travel during the settle
-  function T(i,alongU,alongLat){ return new THREE.Vector3(ox+ux*alongU+lx*alongLat, floor+R.rad[i], oz+uz*alongU+lz*alongLat); }
-  const d01=d(0,1), d12=d(1,2), d23=d(2,3), dSh=d(4,7)/2, dHip=d(10,13)/2;
-  const spineA=d01, headA=d01+d12, headTA=headA+d23, shA=d01+d12*0.25; // shoulder line sits just past the spine joint, toward the head
-  const to=[];
-  to[0]=T(0,0,0); // pelvis — exactly where it landed
-  to[1]=T(1,spineA,0);
-  to[2]=T(2,headA,0);
-  to[3]=T(3,headTA,0);
-  to[4]=T(4,shA,-dSh); to[7]=T(7,shA,dSh); // shoulders
-  // arms spread OUT to their own sides and tipped a little toward the head — the flail frozen into the sprawl, never across the body
-  const a1x=0.92, a1u=0.39, a2x=0.83, a2u=0.55; // lateral / along-U components of the elbow and hand directions (roughly unit)
-  to[5]=new THREE.Vector3(to[4].x+lx*(-d(4,5)*a1x)+ux*(d(4,5)*a1u), floor+R.rad[5], to[4].z+lz*(-d(4,5)*a1x)+uz*(d(4,5)*a1u));
-  to[6]=new THREE.Vector3(to[5].x+lx*(-d(5,6)*a2x)+ux*(d(5,6)*a2u), floor+R.rad[6], to[5].z+lz*(-d(5,6)*a2x)+uz*(d(5,6)*a2u));
-  to[8]=new THREE.Vector3(to[7].x+lx*(d(7,8)*a1x)+ux*(d(7,8)*a1u), floor+R.rad[8], to[7].z+lz*(d(7,8)*a1x)+uz*(d(7,8)*a1u));
-  to[9]=new THREE.Vector3(to[8].x+lx*(d(8,9)*a2x)+ux*(d(8,9)*a2u), floor+R.rad[9], to[8].z+lz*(d(8,9)*a2x)+uz*(d(8,9)*a2u));
-  to[10]=T(10,0,-dHip); to[13]=T(13,0,dHip); // hips
-  to[11]=T(11,-d(10,11),-dHip); to[12]=T(12,-d(10,11)-d(11,12),-dHip); // left leg extended away from the head end
-  to[14]=T(14,-d(13,14),dHip); to[15]=T(15,-d(13,14)-d(14,15),dHip); // right leg
-  ragResolvePts(e,to); // the flat supine layout itself must respect geometry: no settle target inside a wall, none off the perch (see ragResolvePts above)
-  R.settle={t:0,from:P.map(function(p){ return p.clone(); }),to:to,lift0:(e.deathLift||0)}; // lift0: any deathLift the bbox clamp banked during the flight (it lifts the root when a tumbling particle dips under the floor) — the settle bleeds it back to zero, or the corpse would hang on that lift, floating, until the clamp's late drop branch dumped it in one frame
+  for(let i=0;i<16;i++){ const fy=floor+R.rad[i]; if(P[i].y<fy) P[i].y=fy; R.pp[i].copy(P[i]); } // floor-clamp any particle the final constraint pass dragged below its rest height (harness-measured: ~0.03 typical, up to ~0.15 when a foot is folded under the falling body — the same instant clamp the ground pass applies every substep, and part of the landing frame itself, so the rest below only ever moves particles DOWN, monotonically: no rise, no bounce), then damp ALL velocity to zero at first contact — restitution zero, nothing keeps moving
+  // NO target layout is computed — that was the snap. The rest keeps the
+  // landing pose itself: `from` is the ragdoll's own pose at first core
+  // contact, and ragStep's rest branch pins x/z to these exact values
+  // while easing only y down to floor + radius, so the frozen corpse is
+  // the ragdoll's final frame, not a re-posed statue. lift0: any
+  // deathLift the bbox clamp banked during the flight (it lifts the root
+  // when a tumbling particle dips under the floor) — the rest bleeds it
+  // back to zero, or the corpse would hang on that lift, floating, until
+  // the clamp's late drop branch dumped it in one frame.
+  R.rest={t:0,from:P.map(function(p){ return p.clone(); }),lift0:(e.deathLift||0)};
   R.landed=true;
 }
 function ragStep(e,dt){
   const R=e.rag, P=R.p, PP=R.pp, floor=R.floor, sub=2, h=dt/sub;
-  if(R.settle){ // settling after first landing: NO physics at all — a pure ease from the landing pose to the flat supine layout, velocity held at zero throughout, then frozen solid where it landed
-    const S=R.settle; S.t+=dt/0.22;
-    const tt=S.t>=1?1:S.t, k=1-Math.pow(1-tt,3); // ease-out cubic: a firm thud-settle, fast at first, easing into the floor
-    for(let i=0;i<16;i++){ P[i].lerpVectors(S.from[i],S.to[i],k); PP[i].copy(P[i]); } // pp = p every frame: velocity stays exactly zero, so nothing can rebound or slide out of the settle
-    ragCollideXZ(e); // the ease between two legal poses can still cut a corner of geometry — keep every particle legal on the way
-    e.deathLift=S.lift0*(1-k); // bleed the flight's banked clamp lift to zero on the same ease (overwrites whatever the clamp tops up mid-settle; it re-measures after the drive each frame and adds back only what a still-low particle needs, shrinking to ~0 as the particles reach the floor) — the body eases DOWN onto the ground instead of floating on the lift and dropping in one frame at t>1.6
+  if(R.rest){ // landed: NO physics and NO re-posing — the landing pose IS the final pose. x/z stay pinned to the exact landing values (the pins are refreshed from the geometry resolve below, so a push-out persists instead of oscillating); only y moves, easing each particle straight DOWN to floor + its radius on a monotonic ease-out — a limb still in the air at first contact finishes its fall vertically, nothing travels sideways, nothing is straightened or spread, and a monotonic ease cannot bounce. Velocity held at zero throughout, then frozen solid in the ragdoll's own pose.
+    const S=R.rest; S.t+=dt/0.30;
+    const tt=S.t>=1?1:S.t, k=1-Math.pow(1-tt,3); // ease-out cubic: fast drop, soft arrival
+    for(let i=0;i<16;i++){ P[i].x=S.from[i].x; P[i].z=S.from[i].z; const ty=floor+R.rad[i]; P[i].y=S.from[i].y+(ty-S.from[i].y)*k; PP[i].copy(P[i]); } // pp = p every frame: velocity stays exactly zero, so nothing can rebound or slide out of the rest
+    ragCollideXZ(e); // the landing pose was already resolved during the flight; this only fires if a particle somehow ended a substep inside geometry — keep it legal
+    for(let i=0;i<16;i++){ S.from[i].x=P[i].x; S.from[i].z=P[i].z; } // pins follow the resolve, so a genuine push-out is kept, never fought
+    e.deathLift=S.lift0*(1-k); // bleed the flight's banked clamp lift to zero on the same ease (overwrites whatever the clamp tops up mid-rest; it re-measures after the drive each frame and adds back only what a still-low particle needs, shrinking to ~0 as the particles reach the floor) — the body eases DOWN onto the ground instead of floating on the lift and dropping in one frame at t>1.6
     if(S.t>=1) R.frozen=true;
     return;
   }
@@ -2177,16 +2264,16 @@ function ragStep(e,dt){
         a.addScaledVector(_rgV,diff); b.addScaledVector(_rgV,-diff); }
       ragLimits(e);
       for(let i=0;i<16;i++){ const p=P[i], fy=floor+R.rad[i]; // ground collision on HIS surface (deck / roof / ground)
-        if(p.y<fy){ if(i===0||i===1||i===2||i===3||i===4||i===7) R._coreHit=true; // a CORE particle (pelvis/spine/head/shoulders) has reached the floor: the body itself has landed — ragBeginSettle fires at the end of this step and the bounce dies there
+        if(p.y<fy){ if(i===0||i===1||i===2||i===3||i===4||i===7) R._coreHit=true; // a CORE particle (pelvis/spine/head/shoulders) has reached the floor: the body itself has landed — ragBeginRest fires at the end of this step and the bounce dies there
           p.y=fy; const q=PP[i]; const spd=Math.hypot(p.x-q.x,p.z-q.z)/h; const fr=spd<0.9?0.45:0.22; q.x+=(p.x-q.x)*fr; q.z+=(p.z-q.z)*fr; q.y=p.y; } } // contact kills the vertical velocity; friction is deliberately LIGHT (0.22) while sliding — the old 0.5 glued the feet to the floor on first touch and the body tripped FORWARD over them, face-first — but STATIC friction (0.45) takes over below 0.9 units/s, so a settled body stops dead instead of skating metres across a roof
     }
     ragLimits(e); // final limits pass after the ground pass, so the anti-cross clamp is the last word on hand positions every substep
     ragCollideXZ(e); // geometry is the last word after that: no particle ends a substep inside a container, truck, racking row or the booth
   }
-  if(R._coreHit&&!R.landed&&e.deathT>0.2){ ragBeginSettle(e); return; } // FIRST LANDING: the body touched down this step — kill every velocity now (restitution zero) and hand over to the settle, which lays him flat on his back where he landed and freezes him there. No bounce, no rebound, no sliding afterwards. (The 0.2 s guard only excludes a degenerate first-frame clamp; core particles start ~1-1.5 units up, so a real landing is always later.)
+  if(R._coreHit&&!R.landed&&e.deathT>0.2){ ragBeginRest(e); return; } // FIRST LANDING: the body touched down this step — kill every velocity now (restitution zero) and hand over to the rest, which freezes him in the exact ragdoll pose of this moment (only still-airborne particles drop straight down to the floor). No bounce, no rebound, no sliding, no re-posing afterwards. (The 0.2 s guard only excludes a degenerate first-frame clamp; core particles start ~1-1.5 units up, so a real landing is always later.)
   let mx=0; for(let i=0;i<16;i++){ const dx=P[i].x-PP[i].x, dy=P[i].y-PP[i].y, dz=P[i].z-PP[i].z, m=dx*dx+dy*dy+dz*dz; if(m>mx) mx=m; }
   if(e.deathT>0.85&&mx<4e-6){ if(++R.still>10) R.frozen=true; } else R.still=0; // settled: freeze solid, the corpse never jitters
-  if(e.deathT>4.5) R.frozen=true; // hard stop only as a safety net — at 2.4 s a body launched UPWARD (roof kills, where the bullet climbs) could still be mid-settle, and freezing it there left a heaped, half-standing corpse in the harness
+  if(e.deathT>4.5) R.frozen=true; // hard stop only as a safety net — at 2.4 s a body launched UPWARD (roof kills, where the bullet climbs) could still be mid-fall, and freezing it there left a heaped, half-standing corpse in the harness
 }
 function ragDrive(e){ // write the sim back onto the bone rig
   const R=e.rag, P=R.p, r=e.rig, WQ=R.wq;
@@ -2370,8 +2457,9 @@ function animateEnemy(e,dt,time){
   // mid-fall. Now the killing bullet's direction (stored by shoot()) is
   // fed to the ragdoll as an impulse on the first death frame, and physics
   // does the rest — he is blown backward, arms flung outward (the solver's
-  // sagittal clamp makes a crossed arm impossible), tumbles under gravity
-  // and settles flat on his back on his own surface.
+  // sagittal clamp makes a crossed arm impossible), tumbles under gravity,
+  // and the pose he lands in is the pose he keeps: frozen in the ragdoll's
+  // final frame on his own surface, never re-posed into a fixed death pose.
   if(!e.alive){
     e.deathT+=dt;
     if(e.inCab){ e.inCab=false; }
@@ -2458,6 +2546,32 @@ function animateEnemy(e,dt,time){
       e.heli.rotor.rotation.y+=dt*26; e.heli.tail.rotation.x+=dt*32;
       if(e.rope){ const topY=hg.position.y-0.55, botY=r.root.position.y+1.82*sc; e.rope.position.set(r.root.position.x,topY,r.root.position.z); e.rope.scale.y=Math.max(0.05,topY-botY); } }
     if(e.dropT>=DT){ r.root.position.y=e.baseY; r.root.rotation.z=0; releaseDropHeli(e); e.state='enter'; e.t=0; e.coverState='exposed'; }
+  } else if(e.state==='cabfall'){
+    // PHASE 2, BEATS 1-3: riding the cab down. The cab itself is driven by
+    // updateCabFall (explosion shudder -> slow swaying fall -> impact); the
+    // boss stays seated in the open windshield frame, braced and leaning
+    // with the cab's tilt — he does not fire and cannot be fought until he
+    // is out of the wreck on the deck.
+    e.ducking=false;
+    if(bossCab){ r.root.position.set(bossCab.position.x-0.1,bossCab.position.y-1.65,bossCab.position.z+0.1); r.root.rotation.z=bossCab.rotation.z*0.7; }
+  } else if(e.state==='emerge'){
+    // PHASE 2, BEAT 4: the boss climbs OUT of the wreck. First he hauls
+    // himself up inside the cab (hatchPose — both arms up on the windshield
+    // frame, legs hidden by the dash band), then steps forward over the
+    // dash onto the deck, then walks to his fighting home — routed WEST of
+    // the open hatch's leaning door (waypoint 135.7,3.6), never under it.
+    // Only when he arrives does the phase-2 deck fight begin.
+    e.emergeT=(e.emergeT||0)+dt; e.ducking=false; r.root.rotation.z=0;
+    const CT=1.5, WT=1.7, et=e.emergeT;
+    if(et<CT){ const dp=Math.max(0,Math.min(1,et/CT)); hatchPose=true;
+      if(dp<0.6){ const u=dp/0.6, ez=u*u*(3-2*u); r.root.position.set(136.7,-0.3+0.35*ez,-0.9+1.0*ez); } // rise in place inside the wreck, head + arms coming up over the dash (starts where the ride down left him: root y -0.15 at the parked cab, easing up from just below it — no pop)
+      else { const u=(dp-0.6)/0.4, ez=u*u*(3-2*u); r.root.position.set(136.7,0.05-0.05*ez,0.1+1.25*ez); } // step forward over the dash band and down onto the deck (cab floor 0.05 -> deck 0.03)
+    } else { const sp=Math.max(0,Math.min(1,(et-CT)/WT)); moving=true; e.phase+=dt*8.5;
+      const ax=136.7, az=1.35, wx=135.7, wz=3.6;
+      if(sp<0.42){ const u=sp/0.42; r.root.position.x=ax+(wx-ax)*u; r.root.position.z=az+(wz-az)*u; }
+      else { const u=(sp-0.42)/0.58; r.root.position.x=wx+(e.homeX-wx)*u; r.root.position.z=wz+(e.homeZ-wz)*u; }
+      r.root.position.y=0;
+      if(sp>=1){ e.state='combat'; e.coverState='exposed'; e.coverT=1.2; r.root.position.set(e.homeX,0,e.homeZ); } }
   } else if(e.state==='enter'){
     e.t+=dt;
     // pops up from behind cover AND steps out sideways — never toward the camera
@@ -2498,7 +2612,7 @@ function animateEnemy(e,dt,time){
   // Per-frame geometry discipline (ALL scenes): wherever the cover cycle, the
   // enter drift, the min-distance push-out or a dash has carried him, he is never
   // left standing inside or behind an obstacle footprint, or off his perch.
-  if(!e.inCab&&e.state!=='hatch') groundResolve(r.root.position,e.sceneIdx,e.baseY); // per-frame collision push-out ('hatch' exempt: the climb-out starts INSIDE the hatch footprint in OBSTACLES on purpose — the resolve would shove him sideways out of the shaft mid-climb; the step-out ends at his resolved home, where the resolve owns him again) for EVERY enemy, the peek man included: the booth is an exact rotated rect (OBB) now, not a fat AABB, so his hide point 0.36 outside the true wall is legal and the push-out only fires if a move actually carries him INTO the wall — he can never be rendered inside a building mid-move
+  if(!e.inCab&&e.state!=='hatch'&&e.state!=='cabfall'&&e.state!=='emerge') groundResolve(r.root.position,e.sceneIdx,e.baseY); // per-frame collision push-out ('hatch' exempt: the climb-out starts INSIDE the hatch footprint in OBSTACLES on purpose; 'cabfall' / 'emerge' exempt the same way — the boss is inside / climbing out of the parked cab wreck, which is itself an OBSTACLES footprint, and the emerge route ends at his resolved home, where the resolve owns him again) — the resolve would shove him sideways out of the shaft mid-climb; the step-out ends at his resolved home, where the resolve owns him again) for EVERY enemy, the peek man included: the booth is an exact rotated rect (OBB) now, not a fat AABB, so his hide point 0.36 outside the true wall is legal and the push-out only fires if a move actually carries him INTO the wall — he can never be rendered inside a building mid-move
   const duckTarget=e.ducking?0.4:0;
   e.duckAmt=damp(e.duckAmt||0,duckTarget,9,dt);
   const duck=e.duckAmt, breathe=Math.sin(time*1.8+e.phase*0.35)*0.018;
@@ -2559,7 +2673,7 @@ function animateEnemy(e,dt,time){
   r.armR.rotation.x=S.armRX; r.armR.rotation.z=S.armRZ; r.foreR.rotation.x=S.foreRX;
   r.legL.rotation.x=S.legLX; r.legR.rotation.x=S.legRX; r.shinL.rotation.x=S.shinLX; r.shinR.rotation.x=S.shinRX;
   updateGunPose(e,dt, e.coverState==='exposed'&&!moving&&e.state!=='enter'); // gun bone: butt to the shoulder every frame; full two-hand IK only while he is up and aiming
-  if(!moving&&e.state!=='enter'&&e.state!=='drop'&&e.state!=='hatch') r.root.position.y=e.baseY; // 'drop' owns the root height until touchdown (the helicopter descent); 'hatch' owns it until he steps out of the hatch
+  if(!moving&&e.state!=='enter'&&e.state!=='drop'&&e.state!=='hatch'&&e.state!=='cabfall'&&e.state!=='emerge') r.root.position.y=e.baseY; // 'drop' owns the root height until touchdown (the helicopter descent); 'hatch' owns it until he steps out of the hatch; 'cabfall' / 'emerge' own it while the boss rides the cab down and climbs out of the wreck
   // viewport watchdog: an enemy stuck outside the frame walks back IN — to the
   // camera-axis point at his own depth, NOT to his home. The old watchdog sent
   // him home, and when home itself was off-frame (the invisible-enemy bug) he
@@ -2575,7 +2689,7 @@ function animateEnemy(e,dt,time){
   // portrait viewport. Runs for EVERY enemy, booth peek and perch men
   // included — their visible beats (peek out point, roof patch) reset the
   // timer, so only a genuinely trapped man ever triggers it.
-  if(G.transitioning||e.state==='enter'||e.state==='drop'||e.state==='hatch'){ e.hiddenT=0; e.occT=0; } // 'drop' / 'hatch' included: a man on the rope or climbing out of the hatch is mid-entry, not hiding — the emergence watchdog starts counting only once he is on the deck and fighting
+  if(G.transitioning||e.state==='enter'||e.state==='drop'||e.state==='hatch'||e.state==='cabfall'||e.state==='emerge'){ e.hiddenT=0; e.occT=0; } // 'drop' / 'hatch' included: a man on the rope or climbing out of the hatch is mid-entry, not hiding — the emergence watchdog starts counting only once he is on the deck and fighting; 'cabfall' / 'emerge' are the boss's scripted wreck sequence, mid-entry the same way
   else { e.occT=(e.occT||0)+dt;
     if(e.occT>=0.25){ const el=e.occT; e.occT=0;
       if(chestVisible(e)) e.hiddenT=0; else { e.hiddenT=(e.hiddenT||0)+el; if(e.hiddenT>4.0) forceEmerge(e); } } }
@@ -2667,15 +2781,116 @@ function bossPhaseCheck(e){
   const frac=e.hp/e.maxHp; const newPhase=frac<0.33?3:(frac<0.66?2:1);
   if(newPhase===G.bossPhase) return;
   if(newPhase===2&&e.inCab){
-    // cab descends, boss steps onto the deck
-    e.inCab=false; e.state='enter'; e.t=0; e.baseY=0; e.homeX=136.9; e.homeZ=6.3; e.coverTX=136.9; e.coverTZ=6.3; e.coverState='exposed'; e.coverT=1.2;
-    e.rig.root.position.set(136.9,0,6.3); bossCab.position.set(bossCabBase.x,1.5,bossCabBase.z); // cab parks ON the deck (its floor lands at y 0.05); the boss fights on foot at (136.9,6.3) — ~8.5 units from the portrait camera, shed-benchmark range, south of the parked cab, east of the (133,3.5) crate pile, and SOUTH of the open hatch's westward-leaning door (z 3.85-5.55), so neither he nor his west cover dash ever passes under the door panel (clip test, 2026-12-10 — his old spot at (137.2,5.4) stood in the door's lean band)
-    G.bossPhase=2; SFX.boss();
-    const wp=new THREE.Vector3(136.9,3.2,5.2); puff(wp,2.6,0x6a6f6e); burst(wp,0xffc266); shakeAmp=Math.max(shakeAmp,0.22);
+    // 66%: the cab does NOT teleport to the deck (the old code parked it at
+    // y 1.5 in a single frame — the shed "suddenly appeared on the floor").
+    // startCabFall runs the full cinematic instead: explosion, slow fall,
+    // impact, then the boss climbs out of the wreck (see below).
+    startCabFall(e);
   } else if(newPhase===3){
     G.bossPhase=3; SFX.boss();
     if(!G.bossSummoned){ G.bossSummoned=true; waveQueue.push({type:'rusher',x:138.5,z:3.5,y:0,s:4,opts:{hatch:true}},{type:'rusher',x:138.2,z:6.2,y:0,s:4,opts:{hatch:true}},{type:'grunt',x:140,z:4.5,y:0,s:4,opts:{hatch:true}}); waveTimer=Math.min(waveTimer,0.4); } // summons join the staggered queue (one by one, cap 3 alive) and CLIMB OUT OF THE OPEN DECK HATCH (per spec, 2026-12-10 — they used to rise through the solid deck plate): each rises from the shaft at S5_HATCH (138.6,4.7), steps out, then walks to his fighting spot — the close SOUTH deck, 9-12 units from the portrait camera, ringing the hatch, clear of the parked cab footprint (x 135.3-138.3, z -2.2-0.2) and of backward ragdoll flights into it or the tower
   } else { G.bossPhase=newPhase; }
+}
+// ================= BOSS CAB FALL — the phase-2 cinematic (per spec, 2026-12-10) =================
+// At 66% health the crane cab comes down in four staged beats, ~7.5 s in
+// all, and the cab is NEVER teleported:
+//   1. EXPLODE (1.05 s): the cab shudders on its cables while bursts of
+//      sparks, flame-orange flashes, smoke and debris go off around it and
+//      the windshield SHATTERS (glass shards + the pane disappears, if the
+//      player had not already broken it).
+//   2. FALL (3.6 s): the hoist cables snap (hidden, with a spark burst at
+//      the beam) and the cab falls SLOWLY — ease-in over 3.6 s — swaying
+//      side to side and tilting further over as it drops, trailing smoke
+//      and dust the whole way down. The boss rides it down, braced in the
+//      open windshield frame.
+//   3. IMPACT (0.95 s): the cab slams the deck at y 1.5 (its floor lands at
+//      y 0.05, exactly where it always parked) with a low thud, a heavy
+//      camera shake, a brief slow-motion beat, an expanding dust ring, a
+//      ring of dust puffs, flying debris — and the wreckage (scorch disc +
+//      torn chunks) appears around it as it settles, listing ~3°, with a
+//      damped shudder.
+//   4. EMERGE (boss-side, in animateEnemy): the boss climbs OUT of the
+//      wreck — hauling himself up through the shattered windshield with
+//      both arms on the frame, stepping down onto the deck, then walking
+//      the short way west of the hatch door to his fighting home at
+//      (136.9,6.3) — and only then does the phase-2 deck fight begin.
+// The cab itself is driven here, from animate(), so the fall completes even
+// if the boss is shot dead mid-descent (his ragdoll then falls from the cab
+// pose to the deck, as cab kills always have). resetToScene restores the
+// cab to its hang point, cables, glass and all.
+const CAB_PARK_Y=1.5; // cab centre height parked on the deck (floor at y 0.05)
+function startCabFall(e){
+  G.bossPhase=2; SFX.boss();
+  e.inCab=false; e.state='cabfall'; e.cabFallT=0; e.baseY=0;
+  e.homeX=136.9; e.homeZ=6.3; e.coverTX=136.9; e.coverTZ=6.3; e.coverState='cover'; e.coverT=1.2; e.ducking=false; // his deck-fight home (unchanged): ~8.5 units from the portrait camera, south of the parked cab, east of the (133,3.5) crate pile, SOUTH of the open hatch's westward-leaning door — the emerge route in animateEnemy walks him there west of the door's lean band
+  cabFall={ e:e, stage:'explode', t:0, x0:bossCab.position.x, y0:bossCab.position.y, burstT:0, smokeT:0 };
+  // the explosion's first act: the windshield blows out
+  const cg=bossCab.children[1];
+  if(cg&&cg.visible){ cg.visible=false; cg.userData.kind='gone'; spawnShards(new THREE.Vector3(bossCab.position.x,bossCab.position.y+0.42,bossCab.position.z+1.25),15); }
+  const ep=new THREE.Vector3(bossCab.position.x+0.5,bossCab.position.y+0.3,bossCab.position.z+0.7);
+  burst(ep,0xffc266); burst(ep,0xff8a3e); puff(ep,2.4,0x555a58); puff(ep,1.7,0x2e3234);
+  noiseS(0.5,0.32,480); beep(52,0.65,'sawtooth',0.22,34); // the blast + a groaning hoist
+  shakeAmp=Math.max(shakeAmp,0.55);
+}
+function updateCabFall(dt){
+  if(!cabFall||!bossCab) return;
+  const F=cabFall; F.t+=dt;
+  const cab=bossCab, bx=bossCabBase.x, bz=bossCabBase.z;
+  if(F.stage==='explode'){
+    // shuddering on the cables, sagging a little, bursts going off around it
+    const k=Math.min(1,F.t/1.05);
+    cab.position.set(F.x0+Math.sin(F.t*47)*0.055*(1-k*0.5), F.y0-F.t*0.16+Math.sin(F.t*39)*0.03, bz);
+    cab.rotation.z=Math.sin(F.t*31)*0.032*(1-k*0.4); cab.rotation.x=Math.sin(F.t*26+1)*0.02;
+    F.burstT-=dt; F.smokeT-=dt;
+    if(F.burstT<=0){ F.burstT=0.16+Math.random()*0.14; const bp=new THREE.Vector3(cab.position.x+(Math.random()-0.5)*2.6,cab.position.y+(Math.random()-0.5)*1.6,cab.position.z+0.9+Math.random()*0.4); burst(bp,Math.random()<0.5?0xffc266:0xff8a3e); if(Math.random()<0.6) spawnShards(bp,2); }
+    if(F.smokeT<=0){ F.smokeT=0.14; puff(new THREE.Vector3(cab.position.x+(Math.random()-0.5)*1.8,cab.position.y+0.8,cab.position.z),1.5,0x6a6f6e); }
+    if(F.t>=1.05){ // the cables let go — one last big burst, sparks at the beam, then gravity
+      F.stage='fall'; F.t=0; F.smokeT=0; F.fx0=cab.position.x; F.fy0=cab.position.y; // the fall starts from the cab's ACTUAL swayed / sagged position — no sideways or upward pop on the first falling frame
+      bossCabCables.forEach(function(c){ c.visible=false; });
+      burst(new THREE.Vector3(bx-0.4,cab.position.y+5.6,bz),0xffd76a); burst(new THREE.Vector3(bx+0.4,cab.position.y+5.6,bz),0xffc266);
+      burst(new THREE.Vector3(cab.position.x,cab.position.y+0.5,cab.position.z+0.8),0xff8a3e); puff(new THREE.Vector3(cab.position.x,cab.position.y+0.6,cab.position.z),2.8,0x555a58);
+      noiseS(0.4,0.3,700); beep(38,0.8,'sawtooth',0.2,30);
+    }
+    return;
+  }
+  if(F.stage==='fall'){
+    const DUR=3.6, p=Math.min(1,F.t/DUR), fy0=(F.fy0!==undefined?F.fy0:F.y0), fx0=(F.fx0!==undefined?F.fx0:bx), drop=fy0-CAB_PARK_Y;
+    const ez=Math.pow(p,1.65); // slow, stately start — gathering weight as it comes down, never a plummet
+    cab.position.y=fy0-drop*ez;
+    cab.position.x=fx0+(bx-fx0)*Math.min(1,p*2.2)+(Math.sin(p*5.3)*0.38*(1-p*0.35)+Math.sin(F.t*1.7)*0.05)*Math.min(1,p*3); // swaying on the way down, easing in from the hang sway
+    cab.rotation.z=Math.sin(p*4.6)*0.085+p*0.055; // tilting further over as it falls, ending listed
+    cab.rotation.x=Math.sin(p*3.2+1)*0.05+p*0.025;
+    F.smokeT-=dt;
+    if(F.smokeT<=0){ F.smokeT=0.11; // dust + smoke trailing off the falling cab
+      puff(new THREE.Vector3(cab.position.x+(Math.random()-0.5)*2.4,cab.position.y+0.6+Math.random()*0.8,cab.position.z+(Math.random()-0.5)*1.6),1.3+Math.random()*0.7,Math.random()<0.4?0x8a8578:0x6a6f6e);
+      if(Math.random()<0.3) burst(new THREE.Vector3(cab.position.x+(Math.random()-0.5)*2.6,cab.position.y+(Math.random()-0.5)*1.4,cab.position.z+0.8),0xffb84d); } // damaged electrics still spitting sparks
+    if(p>0.82&&Math.random()<0.35) puff(new THREE.Vector3(cab.position.x+(Math.random()-0.5)*3.4,0.35,bz+(Math.random()-0.5)*3),1.6,0x8a8578); // dust kicking up off the deck as it bears down
+    if(p>=1){ // ============ IMPACT ============
+      cab.position.y=CAB_PARK_Y; F.ix0=cab.position.x; F.irz=cab.rotation.z; F.irx=cab.rotation.x; // the settle eases from the EXACT landing spot + tilt (the sway leaves it up to ~0.2 off-centre) — it skids to rest in its own dust instead of snapping to centre
+      F.stage='impact'; F.t=0;
+      shakeAmp=Math.max(shakeAmp,1.5); slowmoT=Math.max(slowmoT,0.35); // the thud: heavy shake + a breath of slow motion
+      beep(44,0.55,'sine',0.32,29); noiseS(0.45,0.34,260); SFX.boss(); // low thud + crunch
+      if(cabDebris) cabDebris.visible=true; // scorch + torn wreckage around the cab
+      if(cabDustRing){ cabDustRing.visible=true; cabDustRing.scale.setScalar(1.4); cabDustRing.material.opacity=0.6; }
+      for(let i=0;i<10;i++){ const a=i/10*Math.PI*2; puff(new THREE.Vector3(bx+Math.cos(a)*2.3,0.5,bz+Math.sin(a)*1.9),1.9,0x8a8578); } // the dust ring bursting outward
+      puff(new THREE.Vector3(bx,1.6,bz),3.2,0x6a6f6e);
+      burst(new THREE.Vector3(bx-1.2,0.5,bz+1.1),0xffc266); burst(new THREE.Vector3(bx+1.3,0.5,bz+0.9),0xff8a3e);
+      spawnShards(new THREE.Vector3(bx+0.8,0.6,bz+1.2),10); spawnShards(new THREE.Vector3(bx-1,0.5,bz+0.8),7); // debris thrown off the wreck
+    }
+    return;
+  }
+  if(F.stage==='impact'){
+    const k=Math.min(1,F.t/0.95), ez2=k*k*(3-2*k);
+    cab.position.y=CAB_PARK_Y+Math.sin(F.t*19)*0.045*(1-k); // settling shudder, damped out
+    cab.position.x=(F.ix0!==undefined?F.ix0:bx)+(bx-(F.ix0!==undefined?F.ix0:bx))*ez2; // the skid to rest
+    cab.rotation.z=(F.irz||0)+(0.048-(F.irz||0))*ez2+Math.sin(F.t*15)*0.008*(1-k); cab.rotation.x=(F.irx||0)+(0.025-(F.irx||0))*ez2+Math.sin(F.t*13)*0.005*(1-k);
+    if(cabDustRing){ const s=1.4+k*7.5; cabDustRing.scale.setScalar(s); cabDustRing.material.opacity=0.6*(1-k); if(k>=1) cabDustRing.visible=false; } // the ring rolls out across the deck and thins away
+    if(F.t>=0.95){ cab.position.y=CAB_PARK_Y; cab.rotation.z=0.048; cab.rotation.x=0.025; // resting askew on the deck — a wreck, not a parked cab
+      const e=F.e; cabFall=null;
+      if(e&&e.alive){ e.state='emerge'; e.emergeT=0; e.coverState='cover'; } // NOW the boss climbs out (animateEnemy, 'emerge') and the deck fight begins
+    }
+    return;
+  }
 }
 // ================= CLIP / OCCLUSION TEST (permanent — per spec, 2026-12-10) =================
 // WHY THIS EXISTS: placement bugs kept shipping because every previous check
@@ -2923,6 +3138,15 @@ function runClipTest(){
   { const e=spawnEnemy('boss',136.9,6.3,4,0,{}); const E='S5 boss (deck, phase 2)';
     try{ checkPoint(E,'boss deck position',4,136.9,6.3,0,e.rig.scale,clipPortraitCam(4),true); testSpawned(E,e,4,{}); }
     finally { removeTestEnemy(e); } }
+  // ---- S5 boss: the wreck emerge route (phase-2 cinematic, step-out -> home) ----
+  // The climb itself starts INSIDE the wreck (the parked cab is a solid by
+  // design — he hauls himself out through the windshield frame, over the
+  // dash band), so the tested route begins at the step-out point on the
+  // deck south of the cab (136.7,1.35) and walks the exact emerge polyline
+  // animateEnemy uses: west of the hatch door's lean band to (135.7,3.6),
+  // then to his deck home. Step by step, like every other path here.
+  { const E='S5 boss (wreck emerge)';
+    checkPath(E,'emerge step-out -> deck home',4,[{x:136.7,z:1.35},{x:135.7,z:3.6},{x:136.9,z:6.3}],0,1.42); }
   [['rusher',138.5,3.5],['rusher',138.2,6.2],['grunt',140,4.5]].forEach(function(su,ix){
     const e=spawnEnemy(su[0],su[1],su[2],4,0,{hatch:true}); const E='S5 summon#'+(ix+1)+' '+su[0];
     try{ checkPoint(E,'hatch emergence (rise column in the open hatch)',4,e.rig.root.position.x,e.rig.root.position.z,0,e.rig.scale,clipPortraitCam(4),true); // he rises through the REAL opening at S5_HATCH — in frame, unobscured, inside no solid
@@ -3050,11 +3274,16 @@ function animate(){
     // parallax, no shake offsets. It only moves on the rail transition above.
     camera.position.copy(camTo.pos); currentLook.copy(camTo.look);
   }
+  if(shakeAmp>0.003){ // impact shake — the one deliberate exception to the fixed camera: a short, fast-decaying jolt. The boss cab's touchdown sets it to 1.5 (a heavy thud you can feel); the older call sites (headshots, projectile hits) set it far smaller and read as a faint tremor.
+    camera.position.x+=Math.sin(time*61)*0.13*shakeAmp; camera.position.y+=Math.sin(time*53+1.7)*0.10*shakeAmp;
+    shakeAmp=Math.max(0,shakeAmp-dtReal*2.4);
+  } else shakeAmp=0;
   applyCamControl(); // no-op unless the Tweaks camera control is ON (then: dolly zoom + look-around offsets)
   camera.lookAt(currentLook);
   updateCamParams(); // no-op unless camera control is ON — refreshes the exact-parameters readout with this frame's effective pos / look
   if(!DEBUG){ updateCloths(dt); updateCurtain(dt,time); } // cloth set dressing: jacket, tarp, flag, windsock, vest, strip curtain — DEBUG: no per-frame vertex sim, cloth stays as static flat planes
   updateFlyers(dt); updateShards(dt); updateBirds(dt,time); updateMice(dt,time); updateDepartingHelis(dt); updateProjectiles(dt); // destructible physics + ambient animals + helicopters leaving after a drop-off + boss projectiles in flight
+  if(!G.paused) updateCabFall(dt); // S5 boss cab cinematic (explosion -> fall -> impact): driven here, not by the boss's own state, so the cab completes its fall even if he is shot dead mid-descent — but it freezes with the game while a menu sheet is open
   // bullet-hole decals PERSIST for the rest of the scene — no fade-out (the old 22 s fade erased holes mid-fight); startScene() clears the pool for the next scene
   if(window.__wakeTex){ window.__wakeTex.offset.x=time*0.014; window.__wakeTex.offset.y=Math.sin(time*0.3)*0.01; }
   flickerLights.forEach(function(fl){ const n=Math.sin(time*31*fl.seed)*Math.sin(time*17.3+fl.seed*9.0); fl.l.intensity=Math.max(fl.base*0.35,fl.base*(0.88+0.14*n)-(Math.random()<0.012?fl.base*0.4:0)); });
