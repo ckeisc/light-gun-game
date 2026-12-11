@@ -1,6 +1,6 @@
 /* Virtua Gun service worker — precaches the game so the installed PWA
    launches and plays offline. Bump CACHE_VERSION on every publish. */
-var CACHE_VERSION = 'virtua-gun-v28';
+var CACHE_VERSION = 'virtua-gun-v35';
 var PRECACHE = [
   './',
   './index.html',
